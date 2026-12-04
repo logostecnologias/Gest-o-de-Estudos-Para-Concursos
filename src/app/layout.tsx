@@ -7,10 +7,10 @@ const gabarito = Gabarito({ variable: "--font-gabarito", subsets: ["latin"] });
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "LOGOS", template: "%s · LOGOS" },
+  title: { default: "EstudAÍ", template: "%s · EstudAÍ" },
   description: "Seu edital vira um plano de estudo: revisão espaçada, erros que viram revisão e lembretes.",
-  applicationName: "LOGOS",
-  appleWebApp: { capable: true, title: "LOGOS", statusBarStyle: "default" },
+  applicationName: "EstudAÍ",
+  appleWebApp: { capable: true, title: "EstudAÍ", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],

@@ -12,7 +12,7 @@ export default function NovoErroPage({ searchParams }: PageProps<"/erros/novo">)
     <main className="tela">
       <Cabecalho
         titulo="Errei uma questão"
-        subtitulo="Conte o que aconteceu. O LOGOS cria cards sobre o ponto exato que você errou."
+        subtitulo="Conte o que aconteceu. O EstudAÍ cria cards sobre o ponto exato que você errou."
       />
       <Suspense fallback={<Esqueleto />}>
         <Conteudo searchParams={searchParams} />

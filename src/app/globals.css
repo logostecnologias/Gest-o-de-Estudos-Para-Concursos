@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ============================================================
-   LOGOS — caderno + missão
+   EstudAÍ — caderno + missão
    A tela é uma folha de caderno (grade bem fraca, margem vermelha,
    furos) presa num fichário; o menu são as abas. Blocos brancos por
    cima da folha. Uma cor só: tinta de caneta azul. Amarelo só para a
@@ -180,6 +180,38 @@ label:has(> input[type="checkbox"]) {
     letter-spacing: 0;
     /* Kalam tem olho grande: iguala a altura das minúsculas à do texto ao redor */
     font-size-adjust: 0.43;
+  }
+
+  /* Logo: "estudaí" à mão, com o acento virando um visto verde */
+  .logo-estudai {
+    display: inline-block;
+    font-family: var(--font-mao);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    color: var(--primaria);
+    /* espaço para o visto, que sobe acima das letras */
+    padding-top: 0.12em;
+  }
+  .logo-i {
+    position: relative;
+    display: inline-block;
+  }
+  .logo-i svg {
+    position: absolute;
+    left: 0.02em;
+    top: -0.17em;
+    width: 0.4em;
+    height: 0.34em;
+    overflow: visible;
+  }
+  .logo-i path {
+    fill: none;
+    stroke: var(--verde);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   /* Disciplina recolhível (página do edital) */

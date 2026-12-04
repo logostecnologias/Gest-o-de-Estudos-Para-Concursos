@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLICAS = ["/login", "/auth", "/api/cron"];
 
-const AVISO_CONFIG = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOGOS · falta configurar</title>
+const AVISO_CONFIG = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EstudAÍ · falta configurar</title>
 <body style="font-family:-apple-system,system-ui,sans-serif;background:#f2f2f7;color:#1c1c1e;margin:0;padding:40px 16px">
 <div style="max-width:560px;margin:auto;background:#fff;border-radius:22px;padding:28px">
 <h1 style="font-size:28px;margin:0 0 8px">Falta conectar o Supabase</h1>

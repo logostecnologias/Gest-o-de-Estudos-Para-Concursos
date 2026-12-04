@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { BookOpen, CircleX, House, Layers, Settings } from "lucide-react";
+import { Logo } from "./logo";
 
 const ABAS = [
   { href: "/", rotulo: "Hoje", Icone: House },
@@ -34,10 +35,8 @@ function Navegacao({ pathname, lateral }: { pathname: string | null; lateral?: R
     <>
       {/* Computador: abas do fichário, à esquerda da folha */}
       <nav className="menu-lateral" aria-label="Navegação principal">
-        <Link href="/" className="mb-7 flex items-center gap-2.5 px-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/logo.svg" alt="" width={32} height={32} />
-          <span className="text-[22px] font-extrabold tracking-[-0.03em] text-primaria">logos</span>
+        <Link href="/" className="mb-6 flex items-center px-3">
+          <Logo tamanho={36} />
         </Link>
         {ABAS.map(({ href, rotulo, rotuloLongo, Icone }) => {
           const atual = ativa(pathname, href);

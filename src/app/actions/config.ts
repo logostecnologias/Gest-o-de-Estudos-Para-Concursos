@@ -59,7 +59,7 @@ export async function enviarTeste(): Promise<Resultado<{ enviadas: number }>> {
   if (!data?.length) return { ok: false, erro: "Nenhum dispositivo inscrito. Ative as notificações primeiro." };
   try {
     const r = await enviarPush(data, {
-      title: "LOGOS",
+      title: "EstudAÍ",
       body: "Notificações funcionando! Toque para abrir suas revisões.",
       url: "/revisar",
       tag: "teste",

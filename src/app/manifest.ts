@@ -2,8 +2,8 @@
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "LOGOS: estudo para concursos",
-    short_name: "LOGOS",
+    name: "EstudAÍ: estudo para concursos",
+    short_name: "EstudAÍ",
     description: "Seu edital vira um plano de estudo, com revisão espaçada e lembretes.",
     lang: "pt-BR",
     start_url: "/",

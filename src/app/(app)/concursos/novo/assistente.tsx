@@ -11,6 +11,7 @@ import {
   juntarLinhas,
   acharTitulos,
   dividirEmTrechos,
+  ErroPDF,
   juntarArvores,
   lerPDF,
   recortarPorCargo,
@@ -134,9 +135,10 @@ export function Assistente() {
         return;
       }
       await processarTexto(t);
-    } catch {
+    } catch (e) {
       setOcupado(null);
-      setErro("Não consegui abrir esse PDF. Tente outro arquivo ou cole o texto.");
+      setErro(e instanceof ErroPDF ? e.message : "Não consegui abrir esse PDF. Tente de novo ou cole o texto do edital.");
+      if (e instanceof ErroPDF) setColar(true);
     }
   }
 

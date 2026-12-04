@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import {
   diaLocal,
   diasEntre,
+  horaLocal,
   pontosFracos,
   projecao,
   proximoTopico,
@@ -12,6 +13,7 @@ import {
   sequencia,
   somarDias,
 } from "@/lib/plano";
+import { tituloHoje } from "@/lib/saudacao";
 import type { Concurso, Disciplina, Evento, Topico } from "@/lib/tipos";
 import { Barra, dataCurta, Esqueleto, Vazio } from "@/components/ui";
 
@@ -82,15 +84,20 @@ async function Hoje() {
   const tz = prefs?.timezone ?? "America/Fortaleza";
   const hoje = diaLocal(agora, tz);
   const dataTexto = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(agora);
+  const hora = horaLocal(agora, tz);
+  const diaSemana = new Date(`${hoje}T12:00:00Z`).getUTCDay();
 
   const concurso = (concursos?.[0] ?? null) as Concurso | null;
   if (!concurso) {
     return (
       <>
-        <TituloHoje data={dataTexto} titulo="Vamos montar seu plano?" />
+        <TituloHoje
+          data={dataTexto}
+          titulo={tituloHoje({ hoje, hora, diaSemana, diasSemEstudar: null, seq: 0, melhor: 0, estudouHoje: false, diasProva: null, semTarefas: true, cumprida: false, comecou: false })}
+        />
         <Vazio
           titulo="Comece pelo edital"
-          texto="Envie o PDF do edital. O LOGOS monta as disciplinas, os tópicos e as datas importantes para você."
+          texto="Envie o PDF do edital. O EstudAÍ monta as disciplinas, os tópicos e as datas importantes para você."
           acao={
             <Link href="/concursos/novo" className="btn btn-primario">
               Adicionar edital
@@ -190,12 +197,20 @@ async function Hoje() {
   const minutosFaltando = pendentes.reduce((s, t) => s + (t.minutos ?? 0), 0);
   const indiceAgora = tarefas.findIndex((t) => !t.feita);
 
-  const titulo =
-    tarefas.length && !pendentes.length
-      ? "Missão de hoje cumprida."
-      : feitas > 0
-        ? "Falta pouco para fechar o dia."
-        : "Bora começar o dia?";
+  const ultimoDia = [...dias].filter((d) => d < hoje).sort().pop();
+  const titulo = tituloHoje({
+    hoje,
+    hora,
+    diaSemana,
+    diasSemEstudar: ultimoDia ? diasEntre(ultimoDia, hoje) : null,
+    seq,
+    melhor,
+    estudouHoje,
+    diasProva: proj.diasParaProva,
+    semTarefas: false,
+    cumprida: tarefas.length > 0 && !pendentes.length,
+    comecou: feitas > 0,
+  });
 
   // ---------- Sugestão: a única frase corrida da tela ----------
   const revisarPendente = paraRevisar > 0;
@@ -258,7 +273,7 @@ async function Hoje() {
         <Link href={`/concursos/${concurso.id}`} className={linkMao}>
           adicione os tópicos do edital
         </Link>{" "}
-        para o LOGOS montar suas missões
+        para o EstudAÍ montar suas missões
       </>
     );
 

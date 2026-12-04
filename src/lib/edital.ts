@@ -1,11 +1,64 @@
 // Utilidades do navegador para preparar o texto do edital antes de mandar à IA.
 
 /** Lê o PDF no próprio navegador (não sobe o arquivo; editais passam fácil de 5 MB). */
+/** Erro com mensagem pronta para mostrar ao aluno. */
+export class ErroPDF extends Error {}
+
+const MENSAGENS_PDF: Record<string, string> = {
+  senha: "Esse PDF está protegido por senha. Baixe o edital de novo no site oficial ou cole o texto.",
+  nao_pdf:
+    "Esse arquivo não é um PDF de verdade (às vezes o site baixa uma página no lugar do edital). Baixe de novo pelo link oficial ou cole o texto.",
+  grande: "Esse PDF é grande demais para abrir neste aparelho. Tente pelo computador ou cole o texto do edital.",
+  invalido: "Esse PDF está corrompido ou incompleto. Baixe o edital de novo ou cole o texto.",
+};
+
+/**
+ * Lê o texto do PDF. Primeiro no próprio navegador (rápido, o arquivo não sai do aparelho).
+ * Se o navegador não der conta (Safari do iPhone, navegador antigo, pouca memória), manda para o servidor.
+ */
 export async function lerPDF(arquivo: File): Promise<string> {
-  const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(new Uint8Array(await arquivo.arrayBuffer()));
-  const { text } = await extractText(pdf, { mergePages: false });
-  return (text as string[]).join("\n\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const inicio = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
+  if (!inicio.includes("%PDF")) throw new ErroPDF(MENSAGENS_PDF.nao_pdf);
+
+  let texto: string;
+  try {
+    const ler = async () => {
+      const { extractText, getDocumentProxy } = await import("unpdf");
+      // Cópia: o leitor pode "transferir" o buffer, e o plano B ainda precisa dele.
+      const pdf = await getDocumentProxy(bytes.slice());
+      const { text } = await extractText(pdf, { mergePages: false });
+      return (text as string[]).join("\n\n");
+    };
+    // Se travar sem dar erro, não deixa o aluno esperando: passa para o servidor.
+    const limite = new Promise<never>((_, rejeitar) =>
+      setTimeout(() => rejeitar(new Error("tempo esgotado no navegador")), 40_000),
+    );
+    texto = await Promise.race([ler(), limite]);
+  } catch (e) {
+    if ((e as { name?: string }).name === "PasswordException") throw new ErroPDF(MENSAGENS_PDF.senha);
+    console.warn("Leitor de PDF do navegador falhou; tentando no servidor.", e);
+    texto = await lerPDFNoServidor(bytes);
+  }
+  return texto.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+}
+
+async function lerPDFNoServidor(bytes: Uint8Array): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch("/api/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/pdf" },
+      body: bytes as BodyInit,
+    });
+  } catch {
+    throw new ErroPDF("Sem conexão para abrir o PDF. Confira a internet e tente de novo.");
+  }
+  const corpo = (await res.json().catch(() => ({}))) as { texto?: string; erro?: string };
+  if (res.ok && typeof corpo.texto === "string") return corpo.texto;
+  if (res.status === 413) throw new ErroPDF(MENSAGENS_PDF.grande);
+  if (res.status === 401) throw new ErroPDF("Sua sessão expirou. Entre de novo e tente outra vez.");
+  throw new ErroPDF(MENSAGENS_PDF[corpo.erro ?? ""] ?? MENSAGENS_PDF.invalido);
 }
 
 /**

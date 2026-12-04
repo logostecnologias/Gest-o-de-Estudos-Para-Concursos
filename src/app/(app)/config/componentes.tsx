@@ -87,7 +87,7 @@ export function Notificacoes({ vapidKey }: { vapidKey: string }) {
   if (situacao === "instalar-ios") {
     return (
       <div className="grupo p-5">
-        <p className="font-semibold">Instale o LOGOS para receber lembretes</p>
+        <p className="font-semibold">Instale o EstudAÍ para receber lembretes</p>
         <p className="mt-1 text-[15px] text-texto-2">No iPhone, as notificações só funcionam com o app na tela de início.</p>
         <ol className="mt-4 space-y-3 text-[15px]">
           <li className="flex items-center gap-3">
@@ -100,7 +100,7 @@ export function Notificacoes({ vapidKey }: { vapidKey: string }) {
           </li>
           <li className="flex items-center gap-3">
             <span className="icone-linha" style={{ color: "var(--primaria)" }}><BellRing size={16} aria-hidden /></span>
-            Abra o LOGOS pelo ícone e volte aqui
+            Abra o EstudAÍ pelo ícone e volte aqui
           </li>
         </ol>
       </div>
