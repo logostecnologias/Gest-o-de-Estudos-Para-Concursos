@@ -18,6 +18,8 @@ export const InfoEditalSchema = z.object({
   orgao: z.string().nullish(),
   banca: z.string().nullish(),
   site: z.string().nullish().catch(null),
+  // Seleção sem prova escrita (só títulos, currículo, experiência, entrevista): não há matérias.
+  sem_prova: z.boolean().catch(false),
   cargos: z.array(z.string()).catch([]),
   data_prova: z.string().regex(DATA_ISO).nullish().catch(null),
   // Um item malformado é descartado sozinho, sem derrubar o cronograma inteiro.
@@ -34,7 +36,9 @@ export const InfoEditalSchema = z.object({
 export type InfoEdital = z.infer<typeof InfoEditalSchema>;
 
 export const PROMPT_INFO_EDITAL = `Você lê editais de concursos públicos brasileiros.
-Extraia do texto: órgão, banca organizadora, lista de cargos, data da prova objetiva e o CRONOGRAMA (todas as datas importantes para o candidato).
+Extraia do texto: órgão, banca organizadora, lista de cargos (ou funções/especialidades; procure no "[Quadro de vagas]"), data da prova objetiva e o CRONOGRAMA (todas as datas importantes para o candidato).
+
+"sem_prova": true SOMENTE se a seleção NÃO tiver nenhuma prova escrita (objetiva ou discursiva) para nenhum cargo, ou seja, for só análise de títulos, currículo, experiência profissional e/ou entrevista. Se houver prova escrita, false.
 
 Para o cronograma, cada item tem:
 - "titulo": descrição curta e clara (ex.: "Fim das inscrições", "Prova objetiva", "Pagamento da taxa de inscrição", "Resultado preliminar", "Recurso contra o gabarito").
@@ -52,11 +56,11 @@ Regras:
 - Se não encontrar algo, use null ou lista vazia.
 
 Links:
-- "site": o endereço onde o candidato acompanha ESTE concurso (normalmente o site da banca), copiado exatamente da lista "[Sites citados no edital]". Não use sites de leis, do Diário Oficial ou do governo em geral se houver o da banca.
+- "site": o endereço onde o candidato acompanha ESTE concurso (normalmente o site da banca), copiado exatamente da lista "[Sites citados no edital]" (normalmente o mais citado). Não use sites de leis, do Diário Oficial ou do governo em geral se houver o da banca.
 - "link" de um item do cronograma: só se o texto indicar um endereço ESPECÍFICO para aquela etapa, diferente do "site". Senão, null.
 - NUNCA invente, complete ou adivinhe endereços. Se não estiver escrito no texto, use null.
 
-Formato: {"orgao": string|null, "banca": string|null, "site": string|null, "cargos": string[], "data_prova": string|null, "eventos": [{"titulo": string, "tipo": string, "data": "AAAA-MM-DD", "link": string|null}]}`;
+Formato: {"orgao": string|null, "banca": string|null, "site": string|null, "sem_prova": boolean, "cargos": string[], "data_prova": string|null, "eventos": [{"titulo": string, "tipo": string, "data": "AAAA-MM-DD", "link": string|null}]}`;
 
 const Linhas = z.array(z.coerce.number().int().nonnegative()).catch([]);
 export const SecoesSchema = z.object({ comum: Linhas, meu_cargo: Linhas, outro_cargo: Linhas });

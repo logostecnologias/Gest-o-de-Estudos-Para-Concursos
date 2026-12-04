@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { TIPOS, type TipoEvento } from "@/lib/eventos";
 import { linkDoEdital, linksDoTexto, normalizarLink } from "@/lib/links";
-import { gerarJSON, mensagemDeErro } from "@/lib/llm";
+import { falhaIA, gerarJSON } from "@/lib/llm";
 import {
   ArvoreSchema,
   InfoEditalSchema,
@@ -20,7 +20,8 @@ import {
   type InfoEdital,
 } from "@/lib/llm/prompts";
 
-export type Resultado<T> = ({ ok: true } & T) | { ok: false; erro: string };
+// `esperar`: a IA está no limite por minuto; o aparelho espera esses segundos e tenta de novo.
+export type Resultado<T> = ({ ok: true } & T) | { ok: false; erro: string; esperar?: number };
 
 export async function extrairInfoEdital(texto: string): Promise<Resultado<{ info: InfoEdital }>> {
   await requireUser();
@@ -28,7 +29,16 @@ export async function extrairInfoEdital(texto: string): Promise<Resultado<{ info
     const entrada = texto.slice(0, 16_000);
     const bruto = await gerarJSON(InfoEditalSchema, PROMPT_INFO_EDITAL, entrada);
     // Trava: link da IA só vale se estiver escrito no edital. Sem site válido, usa o mais citado no texto.
-    const site = linkDoEdital(bruto.site, entrada) ?? linksDoTexto(entrada)[0]?.link ?? null;
+    // E se a IA escolheu um site pouco citado (ex.: o da prefeitura) e outro domina o edital (o da banca), fica o dominante.
+    // Contagem do edital inteiro: vem na lista "[Sites citados no edital]" ("https://… (23x)").
+    const vezes = new Map(linksDoTexto(entrada).map((l) => [l.link, 0]));
+    for (const m of entrada.matchAll(/^(https?:\/\/\S+) \((\d+)x\)$/gm)) {
+      const l = linkDoEdital(m[1], entrada);
+      if (l) vezes.set(l, Number(m[2]));
+    }
+    const citados = [...vezes.entries()].sort((a, b) => b[1] - a[1]);
+    const daIA = linkDoEdital(bruto.site, entrada);
+    const site = daIA && (vezes.get(daIA) ?? 0) * 3 >= (citados[0]?.[1] ?? 0) ? daIA : (citados[0]?.[0] ?? null);
     const info: InfoEdital = {
       ...bruto,
       site,
@@ -39,7 +49,7 @@ export async function extrairInfoEdital(texto: string): Promise<Resultado<{ info
     };
     return { ok: true, info };
   } catch (e) {
-    return { ok: false, erro: mensagemDeErro(e) };
+    return falhaIA(e);
   }
 }
 
@@ -64,7 +74,7 @@ export async function classificarSecoes(
       marcas: { comum: filtrar(marcas.comum), meu_cargo: filtrar(marcas.meu_cargo), outro_cargo: filtrar(marcas.outro_cargo) },
     };
   } catch (e) {
-    return { ok: false, erro: mensagemDeErro(e) };
+    return falhaIA(e);
   }
 }
 
@@ -76,7 +86,7 @@ export async function extrairPesos(trecho: string, cargo: string): Promise<Resul
     const r = await gerarJSON(PesosSchema, promptPesos(cargo), trecho.slice(0, 10_000));
     return { ok: true, blocos: r.blocos };
   } catch (e) {
-    return { ok: false, erro: mensagemDeErro(e) };
+    return falhaIA(e);
   }
 }
 
@@ -92,7 +102,7 @@ export async function estruturarTrecho(
     const arvore = await gerarJSON(ArvoreSchema, promptArvore(cargo, blocos.slice(0, 20), continuaDe?.slice(0, 200)), texto);
     return { ok: true, arvore };
   } catch (e) {
-    return { ok: false, erro: mensagemDeErro(e) };
+    return falhaIA(e);
   }
 }
 
@@ -128,7 +138,8 @@ const NovoConcursoSchema = z.object({
         topicos: z.array(z.string().trim().min(1)),
       }),
     )
-    .min(1, "Adicione pelo menos uma disciplina"),
+    // Pode ser vazio: seleção só por títulos/experiência não tem matérias (o concurso guarda as datas).
+    .default([]),
   eventos: z.array(z.lazy(() => EventoInput)).default([]),
 });
 

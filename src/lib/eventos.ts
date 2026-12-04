@@ -48,6 +48,20 @@ const RE_DATA = new RegExp(`\\b\\d{1,2}\\s*/\\s*\\d{1,2}(\\s*/\\s*\\d{2,4})?\\b|
 // Datas de normas ("Lei nº 9.503, de 23 de setembro de 1997") não são do calendário do concurso.
 const RE_NORMA = /\b(lei|decreto|resolu[cç][aã]o|portaria|emenda|instru[cç][aã]o normativa|delibera[cç][aã]o|s[uú]mula)\b/i;
 
+const RE_PROVA_ESCRITA = /provas? (objetivas?|escritas?|discursivas?|de conhecimentos?)|m[uú]ltipla escolha/i;
+const RE_SELECAO = new RegExp(
+  `${RE_PROVA_ESCRITA.source}|etapa [uú]nica|an[aá]lise (curricular|de t[ií]tulos|de experi[eê]ncia|de curr[ií]culo)|prova de t[ií]tulos|entrevista`,
+  "i",
+);
+
+/**
+ * Seleção sem prova escrita? Sinal determinístico, sem IA: o edital inteiro não fala em prova
+ * objetiva/escrita/discursiva, mas fala em análise de títulos, currículo, experiência ou entrevista.
+ */
+export function semProvaEscrita(texto: string) {
+  return !RE_PROVA_ESCRITA.test(texto) && /an[aá]lise (curricular|de t[ií]tulos|de experi[eê]ncia|de curr[ií]culo)|prova de t[ií]tulos|entrevista/i.test(texto);
+}
+
 /**
  * Editais escondem o cronograma em anexos no fim do PDF. Em vez de mandar o edital inteiro à IA,
  * manda o começo (órgão, banca, cargos) + os BLOCOS de linhas com datas, os mais densos primeiro:
@@ -60,7 +74,25 @@ export function trechoParaInfo(texto: string, limite = 14_000) {
     .slice(0, 12)
     .map((l) => `${l.link} (${l.vezes}x)`)
     .join("\n");
-  const cabeca = texto.slice(0, 4_000) + (sites ? `\n\n[Sites citados no edital]\n${sites}` : "");
+  // Quadro de vagas: é onde estão os cargos/funções, quase sempre num anexo longe do começo.
+  const titulosQuadro = [...texto.matchAll(/QUADRO DE VAGAS|DISTRIBUI[ÇC][ÃA]O DAS VAGAS|QUADRO DE CARGOS/g)];
+  const quadro = titulosQuadro.length ? texto.slice(titulosQuadro.at(-1)!.index!, titulosQuadro.at(-1)!.index! + 2_500) : "";
+  // Frases que dizem como é a seleção (prova escrita, títulos, entrevista...).
+  const selecao = [
+    ...new Set(
+      texto
+        .split(/\r?\n|(?<=[.;])\s+/)
+        .map((l, i, ls) => (RE_SELECAO.test(l) ? `${l} ${ls[i + 1] ?? ""}`.trim() : ""))
+        .filter(Boolean),
+    ),
+  ]
+    .join("\n")
+    .slice(0, 1_200);
+  const cabeca =
+    texto.slice(0, 4_000) +
+    (sites ? `\n\n[Sites citados no edital]\n${sites}` : "") +
+    (selecao ? `\n\n[Como é a seleção]\n${selecao}` : "") +
+    (quadro ? `\n\n[Quadro de vagas]\n${quadro}` : "");
   // PDFs às vezes chegam sem quebras de linha: quebra também em fim de frase.
   const linhas = texto.slice(4_000).split(/\r?\n|(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])/);
   const comData = linhas.map((l) => RE_DATA.test(l));

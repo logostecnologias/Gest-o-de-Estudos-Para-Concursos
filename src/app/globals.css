@@ -182,7 +182,7 @@ label:has(> input[type="checkbox"]) {
     font-size-adjust: 0.43;
   }
 
-  /* Logo: "estudaí" à mão, com o acento virando um visto verde */
+  /* Logo: "estudAI" à mão, com o acento do Í virando um visto verde */
   .logo-estudai {
     display: inline-block;
     font-family: var(--font-mao);
@@ -191,8 +191,8 @@ label:has(> input[type="checkbox"]) {
     letter-spacing: -0.01em;
     white-space: nowrap;
     color: var(--primaria);
-    /* espaço para o visto, que sobe acima das letras */
-    padding-top: 0.12em;
+    /* espaço para o visto, que sobe acima das maiúsculas */
+    padding-top: 0.3em;
   }
   .logo-i {
     position: relative;
@@ -200,8 +200,8 @@ label:has(> input[type="checkbox"]) {
   }
   .logo-i svg {
     position: absolute;
-    left: 0.02em;
-    top: -0.17em;
+    left: -0.02em;
+    top: -0.36em;
     width: 0.4em;
     height: 0.34em;
     overflow: visible;

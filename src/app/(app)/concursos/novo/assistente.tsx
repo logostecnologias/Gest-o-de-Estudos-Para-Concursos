@@ -18,7 +18,7 @@ import {
   type BlocoProva,
   type DisciplinaRascunho,
 } from "@/lib/edital";
-import { lembretesPadrao, TIPOS, TIPOS_EVENTO, trechoParaInfo, type TipoEvento } from "@/lib/eventos";
+import { lembretesPadrao, semProvaEscrita, TIPOS, TIPOS_EVENTO, trechoParaInfo, type TipoEvento } from "@/lib/eventos";
 import { dominio, normalizarLink } from "@/lib/links";
 
 type Etapa = "envio" | "dados" | "conteudo" | "estrutura" | "datas";
@@ -45,6 +45,28 @@ const hojeISO = () => new Date().toLocaleDateString("en-CA");
 let seq = 0;
 const novaChave = () => `k${++seq}`;
 
+const FALHA_REDE = "A conexão caiu ou o servidor demorou demais. Isso acontece no celular quando a tela apaga ou a internet oscila.";
+
+/**
+ * Chamada ao servidor com tempo máximo. No celular a requisição pode morrer sem avisar
+ * (tela apagou, troca de rede): sem isto, a tela ficaria carregando para sempre.
+ */
+async function chamar<T>(p: Promise<T>, ms = 100_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, rejeitar) => {
+        timer = setTimeout(() => rejeitar(new Error("tempo esgotado")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type Parcial = { nome: string; topicos: string[]; bloco?: string | null }[][];
+
 export function Assistente() {
   const router = useRouter();
   const [etapa, setEtapa] = useState<Etapa>("envio");
@@ -67,9 +89,35 @@ export function Assistente() {
   const [blocos, setBlocos] = useState<BlocoProva[]>([]);
   const [blocosDe, setBlocosDe] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<{ atual: number; total: number } | null>(null);
+  // Se a organização parar no meio (rede caiu), guarda o que já foi feito para continuar dali.
+  const [retomar, setRetomar] = useState<{ trechos: string[]; arvores: Parcial } | null>(null);
+  // Seleção só por títulos/experiência/entrevista: não há matérias para estudar.
+  const [semProva, setSemProva] = useState(false);
   const [disciplinas, setDisciplinas] = useState<DisciplinaRascunho[]>([]);
   const [eventos, setEventos] = useState<EventoRascunho[]>([]);
   const inputArquivo = useRef<HTMLInputElement>(null);
+
+  // Segundos até a próxima tentativa, quando a IA está no limite por minuto.
+  const [espera, setEspera] = useState<number | null>(null);
+  const avisoEspera = espera ? `A IA está atendendo muita gente agora. Tento de novo em ${espera} s…` : undefined;
+
+  /**
+   * Chama a IA pelo servidor. Se ela estiver no limite POR MINUTO, o servidor devolve quanto esperar:
+   * a espera acontece aqui no aparelho (o servidor não pode esperar: é cortado em 60 s), com contagem
+   * na tela, e o mesmo pedido sai de novo. Limite por DIA não tem espera: vira mensagem com prazo.
+   */
+  async function naVez<R extends { ok: boolean }>(fazer: () => Promise<R>): Promise<R> {
+    for (let tentativa = 0; ; tentativa++) {
+      const r = await chamar(fazer());
+      const segundos = (r as { esperar?: number }).esperar;
+      if (r.ok || !segundos || tentativa >= 4) return r;
+      for (let s = Math.ceil(segundos) + 1; s > 0; s--) {
+        setEspera(s);
+        await new Promise((pronto) => setTimeout(pronto, 1000));
+      }
+      setEspera(null);
+    }
+  }
 
   // Lida num evento (não na renderização), por causa do prerender do Cache Components.
   const [hoje, setHoje] = useState("");
@@ -84,9 +132,12 @@ export function Assistente() {
     setConteudoTodos(cp);
     setRecorteDe(null);
     setOcupado("Lendo órgão, cargos e cronograma…");
-    const r = await extrairInfoEdital(trechoParaInfo(t));
+    const r = await naVez(() => extrairInfoEdital(trechoParaInfo(t))).catch(
+      () => ({ ok: false, erro: "a conexão caiu ou o servidor demorou demais" }) as const,
+    );
     setOcupado(null);
     if (r.ok) {
+      setSemProva(r.info.sem_prova || semProvaEscrita(t));
       setNome(r.info.orgao ?? "");
       setBanca(r.info.banca ?? "");
       setSite(r.info.site ?? "");
@@ -117,6 +168,7 @@ export function Assistente() {
       }
       setEventos(evs.sort((a, b) => a.data.localeCompare(b.data)));
     } else {
+      setSemProva(semProvaEscrita(t));
       setErro(`Não consegui ler os dados automaticamente (${r.erro}). Preencha abaixo.`);
     }
     setEtapa("dados");
@@ -148,7 +200,9 @@ export function Assistente() {
     const c = cargo.trim();
     if (c && c !== recorteDe) {
       setOcupado(`Separando o conteúdo de ${c}…`);
-      const r = await classificarSecoes(acharTitulos(conteudoTodos), c);
+      const r = await naVez(() => classificarSecoes(acharTitulos(conteudoTodos), c)).catch(
+        () => ({ ok: false, erro: FALHA_REDE }) as const,
+      );
       const recorte = r.ok ? recortarPorCargo(conteudoTodos, r.marcas) : null;
       setOcupado(null);
       setConteudo(recorte ?? conteudoTodos);
@@ -161,32 +215,36 @@ export function Assistente() {
   }
 
   // ---------- 4. Organizar conteúdo com IA ----------
-  async function organizar() {
+  async function organizar(continuar?: { trechos: string[]; arvores: Parcial }) {
     setErro(null);
+    setRetomar(null);
     // Trechos pequenos: a resposta (os tópicos copiados) precisa caber no teto de saída da IA.
-    const trechos = dividirEmTrechos(conteudo, 4_500);
-    const arvores: { nome: string; topicos: string[]; bloco?: string | null }[][] = [];
-    setProgresso({ atual: 0, total: trechos.length });
+    const trechos = continuar?.trechos ?? dividirEmTrechos(conteudo, 4_500);
+    const arvores: Parcial = continuar ? [...continuar.arvores] : [];
+    setProgresso({ atual: arvores.length, total: trechos.length });
 
     // Pesos da prova: lidos uma vez por cargo. Se falhar, segue com peso 1 (editável).
     let bl = blocos;
     const c = cargo.trim();
     if (c && blocosDe !== c) {
       const tabela = acharTabelaDeProvas(texto, c);
-      const r = tabela ? await extrairPesos(tabela, c) : null;
+      const r = tabela ? await naVez(() => extrairPesos(tabela, c)).catch(() => null) : null;
       bl = r?.ok ? r.blocos : [];
       setBlocos(bl);
       setBlocosDe(c);
     }
     const nomesBlocos = bl.filter((b) => b.objetiva !== false).map((b) => b.nome);
 
-    for (let i = 0; i < trechos.length; i++) {
+    for (let i = arvores.length; i < trechos.length; i++) {
       setProgresso({ atual: i + 1, total: trechos.length });
       const anterior = arvores.at(-1);
-      const r = await estruturarTrecho(trechos[i], cargo, nomesBlocos, anterior?.at(-1)?.nome);
+      const r = await naVez(() => estruturarTrecho(trechos[i], cargo, nomesBlocos, anterior?.at(-1)?.nome)).catch(
+        () => ({ ok: false, erro: FALHA_REDE }) as const,
+      );
       if (!r.ok) {
         setProgresso(null);
-        setErro(`A IA falhou no trecho ${i + 1} de ${trechos.length}: ${r.erro}`);
+        setErro(`Parei no trecho ${i + 1} de ${trechos.length}. ${r.erro}`);
+        setRetomar({ trechos, arvores });
         return;
       }
       arvores.push(r.arvore.disciplinas);
@@ -205,7 +263,7 @@ export function Assistente() {
   async function salvar() {
     setErro(null);
     setOcupado("Salvando…");
-    const r = await salvarConcurso({
+    const r = await chamar(salvarConcurso({
       nome,
       cargo: cargo || null,
       banca: banca || null,
@@ -215,7 +273,7 @@ export function Assistente() {
       eventos: eventos
         .filter((e) => e.incluir && e.titulo.trim() && e.data)
         .map((e) => ({ titulo: e.titulo, tipo: e.tipo, data: e.data, lembrar_dias: e.lembrar, origem: e.origem, link: e.link })),
-    });
+    })).catch(() => ({ ok: false, erro: `${FALHA_REDE} Toque em "Criar" de novo.` }) as const);
     if (!r.ok) {
       setOcupado(null);
       setErro(r.erro);
@@ -255,7 +313,7 @@ export function Assistente() {
       {etapa === "envio" && (
         <section className="entrar space-y-4">
           {ocupado ? (
-            <Carregando texto={ocupado} />
+            <Carregando texto={ocupado} detalhe={avisoEspera} />
           ) : (
             <>
               <button
@@ -303,7 +361,7 @@ export function Assistente() {
       {/* 2. Dados */}
       {etapa === "dados" && ocupado && (
         <section className="entrar">
-          <Carregando texto={ocupado} />
+          <Carregando texto={ocupado} detalhe={avisoEspera} />
         </section>
       )}
 
@@ -350,13 +408,38 @@ export function Assistente() {
                   : "Não achei um site no edital. Se souber o da banca, cole aqui."}
             </span>
           </Campo>
-          <button
-            className="btn btn-primario w-full"
-            disabled={!nome.trim() || (!!site.trim() && !normalizarLink(site))}
-            onClick={irParaConteudo}
-          >
-            Continuar
-          </button>
+          {semProva ? (
+            <>
+              <div className="grupo space-y-1.5 p-4 text-[15px] leading-snug">
+                <p className="font-semibold">Esta seleção não tem prova escrita</p>
+                <p className="text-texto-2">
+                  Pelo edital, a seleção é só por análise de títulos, currículo ou experiência. Não há matérias para
+                  estudar, então vou criar o concurso com o cronograma e os lembretes de cada prazo.
+                </p>
+              </div>
+              <button
+                className="btn btn-primario w-full"
+                disabled={!nome.trim() || (!!site.trim() && !normalizarLink(site))}
+                onClick={() => {
+                  setDisciplinas([]);
+                  setEtapa("datas");
+                }}
+              >
+                Continuar para as datas
+              </button>
+              <button className="btn-texto w-full text-[14px]" onClick={() => setSemProva(false)}>
+                Tem prova, sim: organizar as matérias
+              </button>
+            </>
+          ) : (
+            <button
+              className="btn btn-primario w-full"
+              disabled={!nome.trim() || (!!site.trim() && !normalizarLink(site))}
+              onClick={irParaConteudo}
+            >
+              Continuar
+            </button>
+          )}
         </section>
       )}
 
@@ -366,7 +449,7 @@ export function Assistente() {
           {progresso ? (
             <Carregando
               texto={`Organizando o conteúdo (${progresso.atual} de ${progresso.total})…`}
-              detalhe="Editais grandes levam um minuto. Não feche esta tela."
+              detalhe={avisoEspera ?? "Editais grandes levam um minuto. Não feche esta tela."}
             />
           ) : (
             <>
@@ -378,26 +461,35 @@ export function Assistente() {
               <textarea
                 className="campo min-h-[60dvh]! text-[15px]! leading-relaxed!"
                 value={conteudo}
-                onChange={(e) => setConteudo(e.target.value)}
+                onChange={(e) => {
+                  setConteudo(e.target.value);
+                  setRetomar(null);
+                }}
                 aria-label="Conteúdo programático"
               />
               <div className="flex items-center justify-between px-1 text-[13px] text-texto-2">
                 <span>{conteudo.length.toLocaleString("pt-BR")} caracteres</span>
                 {recorteDe ? (
-                  <button className="btn-texto min-h-0! text-[13px]" onClick={() => { setConteudo(conteudoTodos); setRecorteDe(null); }}>
+                  <button className="btn-texto min-h-0! text-[13px]" onClick={() => { setConteudo(conteudoTodos); setRecorteDe(null); setRetomar(null); }}>
                     Ver o conteúdo de todos os cargos
                   </button>
                 ) : (
                   conteudo !== juntarLinhas(texto) && (
-                    <button className="btn-texto min-h-0! text-[13px]" onClick={() => setConteudo(juntarLinhas(texto))}>
+                    <button className="btn-texto min-h-0! text-[13px]" onClick={() => { setConteudo(juntarLinhas(texto)); setRetomar(null); }}>
                       Usar o edital inteiro
                     </button>
                   )
                 )}
               </div>
-              <button className="btn btn-primario w-full" disabled={conteudo.trim().length < 50} onClick={organizar}>
-                Organizar com IA
-              </button>
+              {retomar ? (
+                <button className="btn btn-primario w-full" onClick={() => organizar(retomar)}>
+                  Continuar de onde parou ({retomar.arvores.length} de {retomar.trechos.length} prontos)
+                </button>
+              ) : (
+                <button className="btn btn-primario w-full" disabled={conteudo.trim().length < 50} onClick={() => organizar()}>
+                  Organizar com IA
+                </button>
+              )}
             </>
           )}
         </section>
@@ -562,10 +654,10 @@ export function Assistente() {
             <CalendarPlus size={18} aria-hidden /> Adicionar data
           </button>
           <div className="flex gap-2.5 pt-2">
-            <button className="btn btn-cinza" onClick={() => setEtapa("estrutura")} disabled={!!ocupado}>Voltar</button>
+            <button className="btn btn-cinza" onClick={() => setEtapa(semProva ? "dados" : "estrutura")} disabled={!!ocupado}>Voltar</button>
             <button className="btn btn-primario flex-1" onClick={salvar} disabled={!!ocupado}>
               {ocupado ? <Loader2 className="animate-spin" size={20} /> : null}
-              Criar plano de estudo
+              {semProva ? "Criar concurso" : "Criar plano de estudo"}
             </button>
           </div>
         </section>

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { contextoDoTopico } from "@/lib/contexto";
 import { deCardFSRS, paraCardFSRS, scheduler, type EstadoFSRS, type Grade } from "@/lib/fsrs";
-import { gerarJSON, mensagemDeErro } from "@/lib/llm";
+import { falhaIA, gerarJSON, mensagemDeErro } from "@/lib/llm";
 import { CardsSchema, PROMPT_CARDS, promptCardsErro, promptCardsTopico } from "@/lib/llm/prompts";
 import { MOTIVOS_ERRO } from "@/lib/tipos";
 import type { Resultado } from "./concurso";
@@ -28,7 +28,7 @@ export async function gerarCardsTopico(
     revalidatePath("/", "layout");
     return { ok: true, criados: cards.length };
   } catch (e) {
-    return { ok: false, erro: mensagemDeErro(e) };
+    return falhaIA(e);
   }
 }
 
