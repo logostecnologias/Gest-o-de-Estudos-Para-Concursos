@@ -1,0 +1,665 @@
+@import "tailwindcss";
+
+/* ============================================================
+   LOGOS — caderno + missão
+   A tela é uma folha de caderno (grade bem fraca, margem vermelha,
+   furos) presa num fichário; o menu são as abas. Blocos brancos por
+   cima da folha. Uma cor só: tinta de caneta azul. Amarelo só para a
+   sequência e o post-it; vermelho só para erro. Notas em letra de mão.
+   ============================================================ */
+
+:root {
+  --mesa: #e6e9ef;
+  --folha: #fdfdfb;
+  --grade: rgba(150, 175, 205, 0.13);
+  --margem: rgba(231, 164, 164, 0.4);
+  --fundo: var(--mesa);
+  --superficie: #ffffff;
+  --superficie-2: #f6f8fb;
+  --borda: #e5e9f0;
+  --texto: #1b2230;
+  --texto-2: #5d6a80;
+  --texto-3: #9aa4b5;
+  --separador: #eef1f5;
+  --preenchimento: #eef1f6;
+  --primaria: #1d3a6e;
+  --primaria-escura: #132a54;
+  --primaria-suave: #e9eef7;
+  --primaria-texto: #ffffff;
+  --vermelho: #d04b4b;
+  --laranja: #e6a817;
+  --sol: #ffd54a;
+  --sol-escuro: #e6b422;
+  --verde: #3f8a66;
+  --azul: #1d3a6e;
+  --lilas: #6b5fb5;
+  --numero-mao: #e39b9b;
+  --vidro: rgba(253, 253, 251, 0.8);
+  --vidro-borda: rgba(255, 255, 255, 0.9);
+  --sombra-suave: 0 1px 2px rgba(29, 58, 110, 0.04);
+  --sombra-folha: 0 18px 40px -26px rgba(29, 58, 110, 0.28);
+  --sombra-flutuante: 0 12px 34px rgba(29, 58, 110, 0.14), 0 2px 6px rgba(29, 58, 110, 0.06);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-folha: var(--folha);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-borda: var(--borda);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-texto-3: var(--texto-3);
+  --color-separador: var(--separador);
+  --color-preenchimento: var(--preenchimento);
+  --color-primaria: var(--primaria);
+  --color-primaria-suave: var(--primaria-suave);
+  --color-marca: var(--primaria-suave);
+  --color-vermelho: var(--vermelho);
+  --color-laranja: var(--laranja);
+  --color-sol: var(--sol);
+  --color-verde: var(--verde);
+  --color-azul: var(--azul);
+  --font-sans: var(--font-gabarito), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mao: var(--font-kalam), "Comic Sans MS", cursive;
+  --radius-grupo: 22px;
+  --radius-controle: 14px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--mesa);
+}
+
+body {
+  background: var(--mesa);
+  color: var(--texto);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.004em;
+  overscroll-behavior-y: none;
+}
+
+/* O Tailwind v4 tirou a mãozinha dos botões; aqui ela volta em tudo que é clicável. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+select,
+label:has(> input[type="checkbox"]) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primaria);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* ---------- Folha de caderno ---------- */
+  /* Papel quadriculado bem fraco. A folha cresce com o conteúdo e só tem altura
+     mínima da tela; com box-sizing border-box o padding não soma, então não sobra
+     rolagem nem faixa vazia no fim da página. */
+  .papel {
+    background-color: var(--folha);
+    background-image:
+      linear-gradient(var(--grade) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grade) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .area-app {
+    min-height: 100dvh;
+  }
+  .folha {
+    position: relative;
+    min-height: 100dvh;
+  }
+  .furos {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .area-app {
+      padding: 16px 16px 16px 236px;
+    }
+    .folha {
+      min-height: calc(100dvh - 32px);
+      border-radius: 4px 22px 22px 22px;
+      box-shadow: var(--sombra-folha);
+      padding-left: 72px;
+    }
+    /* margem vermelha */
+    .folha::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 62px;
+      border-left: 2px solid var(--margem);
+      pointer-events: none;
+    }
+    .furos {
+      position: absolute;
+      top: 120px;
+      left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 250px;
+      pointer-events: none;
+    }
+    .furos i {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--mesa);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.1);
+    }
+  }
+
+  /* ---------- Estrutura ---------- */
+  .tela {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+    padding: calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 108px);
+  }
+  .tela-larga {
+    max-width: 1180px;
+  }
+  @media (min-width: 1024px) {
+    .tela {
+      padding: 36px 36px 56px 28px;
+    }
+  }
+
+  /* Letra de mão: notas, datas, números da lista */
+  .mao {
+    font-family: var(--font-mao);
+    font-weight: 400;
+    letter-spacing: 0;
+    /* Kalam tem olho grande: iguala a altura das minúsculas à do texto ao redor */
+    font-size-adjust: 0.43;
+  }
+
+  /* Disciplina recolhível (página do edital) */
+  .disciplina > summary {
+    list-style: none;
+    transition: background-color 140ms;
+  }
+  .disciplina > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disciplina > summary:hover {
+    background: var(--superficie-2);
+  }
+  .disciplina[open] > summary .seta {
+    transform: rotate(180deg);
+  }
+
+  .titulo-grande {
+    font-size: 28px;
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--primaria);
+  }
+  @media (min-width: 1024px) {
+    .titulo-grande {
+      font-size: 34px;
+    }
+  }
+
+  .subtitulo {
+    color: var(--texto-2);
+    font-size: 15px;
+    margin-top: 4px;
+  }
+
+  .secao {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--primaria);
+    margin: 28px 2px 10px;
+  }
+
+  .rodape-secao {
+    color: var(--texto-2);
+    font-size: 13px;
+    padding: 8px 4px 0;
+  }
+
+  /* ---------- Bloco branco sobre a folha ---------- */
+  .grupo {
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: var(--radius-grupo);
+    box-shadow: var(--sombra-suave);
+    overflow: hidden;
+  }
+
+  .linha {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 12px 18px;
+  }
+  .linha + .linha::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    border-top: 1px solid var(--separador);
+  }
+  .linha-toque {
+    transition: background-color 140ms;
+  }
+  .linha-toque:hover {
+    background: var(--superficie-2);
+  }
+  .linha-toque:active {
+    background: var(--preenchimento);
+  }
+
+  /* Ícone de linha: fundo tingido bem claro, ícone na cor.
+     A cor vem de style={{ color }} em quem usa. */
+  .icone-linha {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  /* ---------- Botões com volume ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: var(--radius-controle);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0;
+    white-space: nowrap;
+    transition: background-color 140ms, border-color 140ms, transform 100ms, box-shadow 100ms, opacity 140ms;
+    user-select: none;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .btn-primario {
+    background: var(--primaria);
+    color: var(--primaria-texto);
+    box-shadow: inset 0 -4px 0 var(--primaria-escura);
+    padding-bottom: 3px;
+  }
+  .btn-primario:hover {
+    background: #234478;
+  }
+  .btn-primario:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 -2px 0 var(--primaria-escura);
+  }
+  .btn-cinza {
+    background: var(--superficie);
+    color: var(--primaria);
+    border: 2px solid var(--borda);
+    box-shadow: inset 0 -3px 0 var(--borda);
+    padding-bottom: 2px;
+  }
+  .btn-cinza:hover {
+    background: var(--superficie-2);
+  }
+  .btn-cinza:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 -1px 0 var(--borda);
+  }
+  .btn-texto {
+    min-height: 40px;
+    padding: 0 8px;
+    color: var(--primaria);
+    font-weight: 600;
+  }
+  .btn-perigo {
+    background: color-mix(in srgb, var(--vermelho) 9%, white);
+    color: var(--vermelho);
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--vermelho) 18%, white);
+  }
+  .btn-perigo-cheio {
+    background: var(--vermelho);
+    color: #fff;
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--vermelho) 70%, black);
+  }
+
+  /* Modal de confirmação (<dialog> nativo) */
+  .dialogo {
+    margin: auto;
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    border: 0;
+    border-radius: 22px;
+    background: var(--superficie);
+    color: var(--texto);
+    box-shadow: 0 30px 60px -20px rgba(19, 42, 84, 0.45);
+    padding: 0;
+  }
+  .dialogo::backdrop {
+    background: rgba(19, 34, 60, 0.38);
+    backdrop-filter: blur(3px);
+  }
+  .dialogo[open] {
+    animation: dialogo-entrar 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dialogo[open]::backdrop {
+    animation: dialogo-fundo 180ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dialogo[open],
+    .dialogo[open]::backdrop {
+      animation: none;
+    }
+  }
+  .btn-pequeno {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  /* ---------- Campos ---------- */
+  .campo {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: var(--radius-controle);
+    background: var(--superficie);
+    border: 1.5px solid var(--borda);
+    color: var(--texto);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 140ms, box-shadow 140ms;
+  }
+  .campo::placeholder {
+    color: var(--texto-3);
+  }
+  .campo:focus {
+    border-color: var(--primaria);
+    box-shadow: 0 0 0 4px var(--primaria-suave);
+  }
+  textarea.campo {
+    min-height: 110px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  .rotulo {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--texto-2);
+    margin: 0 2px 6px;
+  }
+
+  .marca {
+    color: inherit;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: var(--primaria-suave);
+    color: var(--primaria);
+  }
+
+  /* ---------- Controle segmentado ---------- */
+  .segmentado {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--preenchimento);
+  }
+  .segmentado button {
+    min-height: 36px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--texto-2);
+    transition: background-color 140ms, color 140ms;
+  }
+  .segmentado button[aria-pressed="true"] {
+    background: var(--superficie);
+    color: var(--primaria);
+    box-shadow: 0 1px 3px rgba(29, 58, 110, 0.1), 0 0 0 1px rgba(29, 58, 110, 0.04);
+  }
+
+  /* ---------- Peças do caderno ---------- */
+  /* Post-it amarelo preso com fita */
+  .post-it {
+    position: relative;
+    background: #fff6cc;
+    border-radius: 4px;
+    padding: 16px 18px 18px;
+    transform: rotate(-1.2deg);
+    box-shadow: 0 12px 20px -14px rgba(0, 0, 0, 0.35);
+    color: #4d4022;
+  }
+  .post-it::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 68px;
+    height: 20px;
+    margin-left: -34px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    transform: rotate(2deg);
+  }
+  /* Tarefa da missão */
+  .tarefa {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 16px;
+    border-radius: 16px;
+    border: 2px solid var(--borda);
+  }
+  .tarefa-agora {
+    border-color: var(--primaria);
+    box-shadow: 0 0 0 4px var(--primaria-suave);
+  }
+  .tarefa-feita {
+    border-color: transparent;
+    background: var(--superficie-2);
+  }
+  /* Bolinhas da sequência */
+  .bolinha {
+    display: block;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--preenchimento);
+  }
+  .bolinha-cheia {
+    background: var(--sol);
+    box-shadow: inset 0 -3px 0 var(--sol-escuro);
+  }
+  .bolinha-hoje {
+    background: var(--superficie);
+    border: 2.5px dashed var(--sol-escuro);
+  }
+
+  /* ---------- Menu lateral (computador): abas do fichário ---------- */
+  .menu-lateral {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: 236px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    padding: 28px 0 16px 18px;
+  }
+  @media (min-width: 1024px) {
+    .menu-lateral {
+      display: flex;
+    }
+  }
+  .item-menu {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px 0 0 12px;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--texto-2);
+    transition: background-color 140ms, color 140ms;
+  }
+  .item-menu:hover {
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--texto);
+  }
+  .item-menu[aria-current="page"] {
+    background: var(--folha);
+    color: var(--primaria);
+    font-weight: 700;
+  }
+
+  /* Barra de rolagem discreta: só aparece de leve ao passar o mouse */
+  .rolagem-fina {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .rolagem-fina:hover {
+    scrollbar-color: rgba(29, 58, 110, 0.2) transparent;
+  }
+
+  /* Cartões dentro do menu lateral, sobre a mesa */
+  .cartao-lateral {
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(29, 58, 110, 0.08);
+    transition: background-color 140ms;
+  }
+
+  /* ---------- Barra de abas (celular) ---------- */
+  .vidro {
+    background: var(--vidro);
+    backdrop-filter: saturate(160%) blur(20px);
+    -webkit-backdrop-filter: saturate(160%) blur(20px);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: var(--sombra-flutuante);
+  }
+  .barra-abas {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    gap: 2px;
+    padding: 5px;
+    border-radius: 999px;
+    max-width: calc(100vw - 16px);
+  }
+  @media (min-width: 1024px) {
+    .barra-abas {
+      display: none;
+    }
+  }
+  .aba {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 62px;
+    height: 50px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--texto-2);
+    transition: background-color 150ms, color 150ms;
+  }
+  .aba[aria-current="page"] {
+    color: var(--primaria-texto);
+    background: var(--primaria);
+    box-shadow: inset 0 -3px 0 var(--primaria-escura);
+  }
+}
+
+/* Card de revisão: a única animação de vitrine, uma virada macia */
+.virar-cena {
+  perspective: 1600px;
+}
+.virar-card {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.3, 1.2, 0.55, 1);
+}
+.virar-card[data-virado="true"] {
+  transform: rotateY(180deg);
+}
+.virar-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.virar-verso {
+  transform: rotateY(180deg);
+}
+
+@keyframes entrar-suave {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.entrar {
+  animation: entrar-suave 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virar-card {
+    transition: none;
+  }
+  .entrar {
+    animation: none;
+  }
+  .btn:active {
+    transform: none;
+  }
+}
+
+@keyframes dialogo-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes dialogo-fundo {
+  from {
+    opacity: 0;
+  }
+}
