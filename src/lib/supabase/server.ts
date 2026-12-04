@@ -23,7 +23,7 @@ export async function createClient() {
   });
 }
 
-/** Cliente administrativo (ignora RLS). Só para o cron de lembretes. */
+/** Cliente administrativo (ignora RLS). Só no servidor: cron de lembretes e criação de conta. */
 export function createAdminClient() {
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!secret) throw new Error("Variável de ambiente ausente: SUPABASE_SECRET_KEY");

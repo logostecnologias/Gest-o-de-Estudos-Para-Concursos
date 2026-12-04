@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { criarConta } from "@/app/actions/conta";
 
 export function FormLogin() {
   const router = useRouter();
@@ -32,22 +33,21 @@ export function FormLogin() {
       router.replace("/");
       router.refresh();
     } else {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password: senha,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      });
-      setCarregando(false);
-      if (error) {
-        setMsg({ tipo: "erro", texto: error.message.includes("Password") ? "A senha precisa ter pelo menos 6 caracteres." : error.message });
+      // Conta criada já confirmada no servidor: sem e-mail de verificação
+      const r = await criarConta(email, senha);
+      if (!r.ok) {
+        setMsg({ tipo: "erro", texto: r.erro });
+        setCarregando(false);
         return;
       }
-      if (data.session) {
-        router.replace("/");
-        router.refresh();
-      } else {
-        setMsg({ tipo: "ok", texto: "Conta criada. Abra o link que enviamos para o seu e-mail para entrar." });
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha });
+      if (error) {
+        setMsg({ tipo: "erro", texto: "Conta criada, mas não deu para entrar. Tente em Entrar." });
+        setCarregando(false);
+        return;
       }
+      router.replace("/");
+      router.refresh();
     }
   }
 
